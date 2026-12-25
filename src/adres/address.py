@@ -43,8 +43,16 @@ _LABELS: list[tuple[str, re.Pattern[str]]] = [
     ("floor", re.compile(r"\b(\d+)\s*\.\s*Kat\b", re.I)),
     ("floor", re.compile(r"\b(?:Kat|K)\s*[:.]\s*(-?\d+)\b", re.I)),
     ("floor", re.compile(r"\bKat\s+(-?\d+)\b", re.I)),
-    ("floor_ground", re.compile(r"\bZem[iİ]n\s*Kat\b", re.I)),
-    ("floor_basement", re.compile(r"\bBodrum\s*Kat\b", re.I)),
+    # "Kat: Bodrum" is left out: in "Kat: Bodrum/Muğla" the floor is empty and Bodrum the district.
+    (
+        "floor_ground",
+        re.compile(
+            rf"\b(?:Zem{_I}n|G{_I}r{_I}ş)\s*Kat{_I}?\b"
+            rf"|\bKat\s*[:.]?\s*(?:Zem{_I}n|G{_I}r{_I}ş)\b",
+            re.I,
+        ),
+    ),
+    ("floor_basement", re.compile(rf"\b(?:(\d+)\s*\.\s*)?Bodrum\s*Kat{_I}?\b", re.I)),
     ("block", re.compile(r"\b([A-ZÇĞİÖŞÜ0-9]{1,2})\s*[-.]?\s*Blo(?:k|ğu|ku)\b", re.I)),
     ("block", re.compile(r"\bBlok\s*[:.]?\s*(?!No\b|D\b|K\b)([A-ZÇĞİÖŞÜ0-9]{1,2})\b", re.I)),
 ]
@@ -148,7 +156,7 @@ def _take_labels(s: str, out: Address) -> str:
         elif name == "floor_ground":
             out.floor = out.floor or "0"
         elif name == "floor_basement":
-            out.floor = out.floor or "-1"
+            out.floor = out.floor or f"-{match.group(1) or 1}"
         elif getattr(out, name) is None:
             setattr(out, name, match.group(1).upper())
         s = s[: match.start()] + f" {_BREAK} " + s[match.end() :]

@@ -81,3 +81,42 @@ def test_format_keeps_unrecognised_text():
     a = parse("Moda Cad. No:5 Kahve Dünyası yanı Kadıköy")
     assert a.format() == "Moda Cad. No:5 Kahve Dünyası yanı Kadıköy/İstanbul"
     assert parse(a.format()).to_dict() == a.to_dict()
+
+
+def test_district_comes_from_the_postal_code_when_it_is_missing():
+    a = parse("Moda Cad. No:3 34710 İstanbul")
+    assert (a.district, a.province) == ("Kadıköy", "İstanbul")
+    # Not when the code belongs to another province: one of the two is wrong.
+    assert parse("Moda Cad. No:3 34710 Ankara").district is None
+
+
+def test_merkez_is_a_district_only_where_one_exists():
+    a = parse("Cumhuriyet Mah. No:3 Merkez/Çorum")
+    assert (a.district, a.rest) == ("Çorum", None)
+    a = parse("Cumhuriyet Mah. No:3 Merkez/İstanbul")
+    assert (a.district, a.rest) == (None, "Merkez")
+
+
+@pytest.mark.parametrize(
+    ("text", "floor"),
+    [
+        ("Zemin Kat", "0"),
+        ("Zemin Katı", "0"),
+        ("Kat:Zemin", "0"),
+        ("KAT: ZEMİN", "0"),
+        ("Kat Giriş", "0"),
+        ("Giriş Kat", "0"),
+        ("Bodrum Kat", "-1"),
+        ("2. Bodrum Kat", "-2"),
+        ("Kat:-1", "-1"),
+        ("B Giriş Kat:4", "4"),
+    ],
+)
+def test_floor_in_words(text, floor):
+    a = parse(f"Gül Sk. No:3 {text} D:2 Şişli")
+    assert (a.floor, a.apartment, a.district) == (floor, "2", "Şişli")
+
+
+def test_empty_floor_label_does_not_swallow_bodrum():
+    a = parse("Yalı Mah. No:3 Kat: Bodrum/Muğla")
+    assert (a.floor, a.district, a.province) == (None, "Bodrum", "Muğla")

@@ -4,7 +4,7 @@ from .address import Address, parse
 from .places import districts, lookup_postal_code, plate_of, provinces
 from .text import fold
 
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 
 __all__ = [
     "Address",

@@ -35,6 +35,7 @@ pip install adres-tr
 | `kagithane istanbul`, `IĞDIR`, `Hakkari` | `Kâğıthane`, `Iğdır`, `Hakkâri` (Turkish I/İ handled) |
 | `Mah.` `Mh.` `Mahallesi` · `Cad.` `Cd.` · `Sk.` `Sok.` · `Blv.` · `Sitesi` · `Apt.` · `Köyü` | neighbourhood, avenue, street, boulevard, site, building, village |
 | `No:12/3`, `No 12`, `Atatürk Cad. 36/1` | building number 12/36, flat 3/1 |
+| `No:8/A`, `No:12-A`, `No:1-3` | building number `8/A`, `12-A`, `1-3` |
 | `Kat:2`, `2. Kat`, `Zemin Kat`, `D:3`, `Daire 4`, `İç Kapı No:5` | floor, flat |
 | `B Blok`, `Blok A`, `5. Blok` | block |
 | `12. Sokak`, `1453 Sk.`, `372/8 Sokak` | numbered streets (not taken for door numbers) |

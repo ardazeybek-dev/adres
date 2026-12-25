@@ -31,7 +31,12 @@ _LABELS: list[tuple[str, re.Pattern[str]]] = [
     ("apartment", re.compile(rf"\b{_I}ç\s*Kap{_I}\s*(?:No|Numara)?\s*[:.]?\s*({_NUM})\b", re.I)),
     (
         "building_no",
-        re.compile(rf"\b(?:No|Numara|Nu)\b\s*[:.]?\s*({_NUM})(?:\s*/\s*({_NUM}))?\b", re.I),
+        # "12", "12A", "8/A" and "1-3" are door numbers; the 3 in "12/3" is the flat.
+        re.compile(
+            rf"\b(?:No|Numara|Nu)\b\s*[:.]?\s*"
+            rf"({_NUM}(?:\s*[/-]\s*{_LETTER}\b(?!\s*[-.]?\s*Blo)|\s*-\s*(?!\d{{5}}){_NUM}\b)*)(?:\s*/\s*({_NUM}))?\b",
+            re.I,
+        ),
     ),
     ("apartment", re.compile(r"\b(?:Daire|D)\s*[:.]\s*(\d+)\b", re.I)),
     ("apartment", re.compile(rf"\bDa{_I}re\s+(\d+)\b", re.I)),
@@ -50,7 +55,7 @@ _POSTAL = re.compile(
     re.I,
 )
 _BREAK = "\x00"
-_BARE_NUMBER = re.compile(r"^(\d+[A-Za-z]?)(?:/(\d+))?$")
+_BARE_NUMBER = re.compile(rf"^({_NUM}(?:/{_LETTER}|-(?!\d{{5}}){_NUM})*)(?:/(\d+))?$")
 _COUNTRY = {"turkiye", "turkey", "tr"}
 _ROAD = {"boulevard", "avenue", "street", "building"}
 
@@ -137,7 +142,7 @@ def _take_labels(s: str, out: Address) -> str:
         if not match:
             continue
         if name == "building_no":
-            out.building_no = match.group(1).upper()
+            out.building_no = re.sub(r"\s", "", match.group(1)).upper()
             if match.group(2) and out.apartment is None:
                 out.apartment = match.group(2).upper()
         elif name == "floor_ground":
@@ -157,7 +162,8 @@ def _take_labels(s: str, out: Address) -> str:
 def _tokens(s: str) -> list[str]:
     """Words, with ``_BREAK`` wherever a separator splits the address."""
     s = s.replace(",", f" {_BREAK} ").replace(";", f" {_BREAK} ")
-    s = re.sub(r"(?<!\d)\s*/\s*|\s*/\s*(?!\d)", f" {_BREAK} ", s)
+    # "36/1" and "36/A" stay one word, "Kadıköy/İstanbul" is split.
+    s = re.sub(rf"(?<!\d)\s*/\s*|\s+/\s*(?!\d)|/(?!\d|{_LETTER}\b)", f" {_BREAK} ", s)
     s = re.sub(rf"(?<={_LETTER})-(?={_LETTER})|\s+-+\s+|^-+\s+|\s+-+$", f" {_BREAK} ", s)
     return [w for w in s.split() if w not in ("-", "–")]
 

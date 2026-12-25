@@ -41,8 +41,9 @@ _LABELS: list[tuple[str, re.Pattern[str]]] = [
     ("apartment", re.compile(r"\b(?:Daire|D)\s*[:.]\s*(\d+)\b", re.I)),
     ("apartment", re.compile(rf"\bDa{_I}re\s+(\d+)\b", re.I)),
     ("floor", re.compile(r"\b(\d+)\s*\.\s*Kat\b", re.I)),
-    ("floor", re.compile(r"\b(?:Kat|K)\s*[:.]\s*(-?\d+)\b", re.I)),
-    ("floor", re.compile(r"\bKat\s+(-?\d+)\b", re.I)),
+    # "Kat:1-2" is a company on two floors.
+    ("floor", re.compile(r"\b(?:Kat|K)\s*[:.]\s*(-?\d+(?:-\d{1,2})?)\b", re.I)),
+    ("floor", re.compile(r"\bKat\s+(-?\d+(?:-\d{1,2})?)\b", re.I)),
     # "Kat: Bodrum" is left out: in "Kat: Bodrum/Muğla" the floor is empty and Bodrum the district.
     (
         "floor_ground",
@@ -62,10 +63,14 @@ _POSTAL = re.compile(
     rf"(?<![\d/.:])\b((?:0[1-9]|[1-7]\d|8[01])\d{{3}})\b(?![/.]?\d)(?!\s*\.?\s*{_STREETISH})",
     re.I,
 )
+_LABELLED_POSTAL = re.compile(
+    r"\b(?:P\.?\s?K|Posta\s+Kodu)\s*[.:]?\s*((?:0[1-9]|[1-7]\d|8[01])\d{3})\b", re.I
+)
 _BREAK = "\x00"
 _BARE_NUMBER = re.compile(rf"^({_NUM}(?:/{_LETTER}|-(?!\d{{5}}){_NUM})*)(?:/(\d+))?$")
 _COUNTRY = {"turkiye", "turkey", "tr"}
 _ROAD = {"boulevard", "avenue", "street", "building"}
+_ZONES = (["osb"], ["organize", "sanayi", "bolgesi"], ["organize", "sanayi", "bolge"])
 
 
 @dataclass
@@ -145,6 +150,11 @@ def _prepare(text: str) -> str:
 
 
 def _take_labels(s: str, out: Address) -> str:
+    # First, because the K of "P.K. 34710" also stands for a floor.
+    match = _LABELLED_POSTAL.search(s)
+    if match:
+        out.postal_code = match.group(1)
+        s = s[: match.start()] + f" {_BREAK} " + s[match.end() :]
     for name, pattern in _LABELS:
         match = pattern.search(s)
         if not match:
@@ -161,7 +171,7 @@ def _take_labels(s: str, out: Address) -> str:
             setattr(out, name, match.group(1).upper())
         s = s[: match.start()] + f" {_BREAK} " + s[match.end() :]
     match = _POSTAL.search(s)
-    if match:
+    if match and out.postal_code is None:
         out.postal_code = match.group(1)
         s = s[: match.start()] + f" {_BREAK} " + s[match.end() :]
     return s
@@ -198,6 +208,20 @@ def _peel(words: list[str], kind: str) -> tuple[list[str], list[str]]:
     return [], words
 
 
+def _peel_zone(words: list[str], kind: str) -> tuple[list[str], list[str]]:
+    """Split "Konya OSB 3." before "Cadde": the industrial zone is not in the street's name.
+
+    "İkitelli OSB Mah." is a real neighbourhood, so only roads are split.
+    """
+    if kind in _ROAD:
+        folded = [fold(word) for word in words]
+        for zone in _ZONES:
+            for end in range(len(words) - 1, len(zone) - 1, -1):
+                if folded[end - len(zone) : end] == zone:
+                    return words[:end], words[end:]
+    return [], words
+
+
 def _read_named(words: list[str], out: Address) -> list[list[str]]:
     """Fill the keyword-ended parts; return the leftover word groups."""
     leftovers: list[list[str]] = []
@@ -218,13 +242,16 @@ def _read_named(words: list[str], out: Address) -> list[list[str]]:
         if kind is None or not buffer:
             buffer.append(word)
             continue
-        place, name = _peel(buffer, kind)
+        zone, name = _peel_zone(buffer, kind)
+        if zone:
+            leftovers.append(zone)
+        place, name = _peel(name, kind)
         if place:
             leftovers.append(place)
         value = " ".join(name).strip(" ,")
         if value.endswith(".") and not value[-2:-1].isdigit():  # keep "12." in "12. Sokak"
             value = value[:-1]
-        value = title(value)
+        value = re.sub(r"\bOsb\b", "OSB", title(value))
         if getattr(out, kind) is None:
             setattr(out, kind, value)
         else:

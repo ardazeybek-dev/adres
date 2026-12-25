@@ -150,6 +150,7 @@ src/adres/
   cli.py       the adres command
 scripts/build_data.py
 tests/test_golden.py   real-world style addresses and their expected parts
+tests/test_company_addresses.py  industrial zones, two floors, labelled postal codes
 ```
 
 ## Pitfalls

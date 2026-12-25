@@ -27,6 +27,19 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _read_stdin() -> str:
+    """Standard input as text: UTF-8, UTF-16 or the cp1254 of Turkish Windows programs."""
+    if not hasattr(sys.stdin, "buffer"):
+        return sys.stdin.read()
+    data = sys.stdin.buffer.read()
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16", errors="replace")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1254", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -39,9 +52,7 @@ def main(argv: list[str] | None = None) -> int:
         _build_parser().print_usage(sys.stderr)
         return 2
     else:
-        if hasattr(sys.stdin, "reconfigure"):
-            sys.stdin.reconfigure(encoding="utf-8-sig")
-        lines = [line for line in sys.stdin.read().splitlines() if line.strip()]
+        lines = [line for line in _read_stdin().splitlines() if line.strip()]
 
     results = [parse(line) for line in lines]
     if args.csv:

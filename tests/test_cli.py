@@ -1,6 +1,8 @@
 import io
 import json
 
+import pytest
+
 from adres.cli import main
 
 
@@ -29,3 +31,12 @@ def test_stdin_jsonl(monkeypatch, capsys):
     main([])
     lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
     assert [x["province"] for x in lines] == ["İzmir", "Ankara"]
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1254", "utf-16"])
+def test_stdin_encodings(monkeypatch, capsys, encoding):
+    data = "Kadıköy İstanbul\r\nÇankaya Ankara\r\n".encode(encoding)
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(data), encoding="utf-8"))
+    main([])
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
+    assert [x["district"] for x in lines] == ["Kadıköy", "Çankaya"]
